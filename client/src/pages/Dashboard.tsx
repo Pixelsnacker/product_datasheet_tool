@@ -3,7 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { trpc } from "@/lib/trpc";
-import { Plus, FileText, Trash2, Edit, ExternalLink, Loader2, Search, X, Copy, Settings, ChevronDown, ChevronRight, FolderOpen, Folder, GripVertical, AlertTriangle } from "lucide-react";
+import { Plus, FileText, Trash2, Edit, ExternalLink, Loader2, Search, X, Copy, Settings, ChevronDown, ChevronRight, FolderOpen, Folder, GripVertical, AlertTriangle, Sparkles, Check } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Link, useLocation } from "wouter";
 import { format } from "date-fns";
 import { de } from "date-fns/locale";
@@ -255,6 +262,7 @@ function CategoryGroup({
   onDuplicate,
   onCategoryChange,
   isDuplicating,
+  onShowPrompt,
 }: {
   category: string;
   products: Product[];
@@ -264,31 +272,45 @@ function CategoryGroup({
   onDuplicate: (id: number) => void;
   onCategoryChange: (id: number, category: string | null) => void;
   isDuplicating: boolean;
+  onShowPrompt: () => void;
 }) {
   const productIds = products.map((p) => p.id);
 
   return (
     <div className="mb-4">
       {/* Category header */}
-      <button
-        onClick={onToggle}
-        className="w-full flex items-center gap-2 px-4 py-2.5 bg-white border rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
-      >
-        {isExpanded ? (
-          <FolderOpen className="h-4 w-4 text-primary flex-shrink-0" />
-        ) : (
-          <Folder className="h-4 w-4 text-gray-400 flex-shrink-0" />
+      <div className="flex items-center gap-2">
+        <button
+          onClick={onToggle}
+          className="flex-1 flex items-center gap-2 px-4 py-2.5 bg-white border rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
+        >
+          {isExpanded ? (
+            <FolderOpen className="h-4 w-4 text-primary flex-shrink-0" />
+          ) : (
+            <Folder className="h-4 w-4 text-gray-400 flex-shrink-0" />
+          )}
+          <span className="font-medium text-gray-800 flex-1 text-left">{category}</span>
+          <Badge variant="secondary" className="text-xs">
+            {products.length}
+          </Badge>
+          {isExpanded ? (
+            <ChevronDown className="h-4 w-4 text-gray-400" />
+          ) : (
+            <ChevronRight className="h-4 w-4 text-gray-400" />
+          )}
+        </button>
+        {category !== UNCATEGORIZED && (
+          <Button
+            variant="outline"
+            size="icon"
+            title="KI-Bild-Prompt anzeigen"
+            onClick={onShowPrompt}
+            className="flex-shrink-0 border-primary/30 text-primary hover:bg-primary/5"
+          >
+            <Sparkles className="h-4 w-4" />
+          </Button>
         )}
-        <span className="font-medium text-gray-800 flex-1 text-left">{category}</span>
-        <Badge variant="secondary" className="text-xs">
-          {products.length}
-        </Badge>
-        {isExpanded ? (
-          <ChevronDown className="h-4 w-4 text-gray-400" />
-        ) : (
-          <ChevronRight className="h-4 w-4 text-gray-400" />
-        )}
-      </button>
+      </div>
 
       {/* Products grid */}
       {isExpanded && (
@@ -324,6 +346,13 @@ export default function Dashboard() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
+  // KI-Bild-Prompt: welche Kategorie wird gerade angezeigt?
+  const [promptCategory, setPromptCategory] = useState<string | null>(null);
+  const [promptCopied, setPromptCopied] = useState(false);
+  const { data: settingsData } = trpc.pdfSettings.get.useQuery();
+  const currentPrompt = promptCategory
+    ? ((settingsData as any)?.imagePrompts?.[promptCategory] ?? "")
+    : "";
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
     new Set([...PRODUCT_CATEGORIES, UNCATEGORIZED])
   );
@@ -576,6 +605,7 @@ export default function Dashboard() {
                   onDuplicate={(id) => duplicateMutation.mutate({ id })}
                   onCategoryChange={handleCategoryChange}
                   isDuplicating={duplicateMutation.isPending}
+                  onShowPrompt={() => { setPromptCopied(false); setPromptCategory(category); }}
                 />
               ))}
             </div>
@@ -623,6 +653,50 @@ export default function Dashboard() {
           }
         }}
       />
+
+      {/* KI-Bild-Prompt Dialog */}
+      <Dialog open={!!promptCategory} onOpenChange={(o) => { if (!o) setPromptCategory(null); }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" /> KI-Bild-Prompt — {promptCategory}
+            </DialogTitle>
+            <DialogDescription>
+              Diesen Text kopieren und in ChatGPT einfügen, um ein Produktbild zu generieren.
+            </DialogDescription>
+          </DialogHeader>
+          {currentPrompt.trim() ? (
+            <>
+              <div className="whitespace-pre-wrap text-sm bg-gray-50 border rounded-lg p-3 max-h-[50vh] overflow-y-auto">
+                {currentPrompt}
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  onClick={() => {
+                    navigator.clipboard.writeText(currentPrompt);
+                    setPromptCopied(true);
+                    toast.success("Prompt kopiert");
+                    setTimeout(() => setPromptCopied(false), 2000);
+                  }}
+                  className="bg-primary hover:bg-primary/90"
+                >
+                  {promptCopied ? <Check className="h-4 w-4 mr-2" /> : <Copy className="h-4 w-4 mr-2" />}
+                  {promptCopied ? "Kopiert" : "Prompt kopieren"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="text-sm text-gray-600 space-y-3">
+              <p>Für „{promptCategory}“ ist noch kein Prompt hinterlegt.</p>
+              <Button asChild variant="outline">
+                <Link href="/settings/pdf">
+                  <Settings className="h-4 w-4 mr-2" /> In den Einstellungen eintragen
+                </Link>
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

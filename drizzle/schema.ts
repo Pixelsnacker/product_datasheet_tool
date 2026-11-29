@@ -140,7 +140,11 @@ export const pdfSettings = mysqlTable("pdfSettings", {
   
   // Table settings
   tableRowPadding: int("tableRowPadding").default(4), // in px
-  
+
+  // KI-Bild-Prompts je Produktkategorie (vom Nutzer in den Einstellungen pflegbar).
+  // Schlüssel = Kategoriename, Wert = fester Prompt-Text für die Bild-Generierung.
+  imagePrompts: json("imagePrompts").$type<Record<string, string>>(),
+
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

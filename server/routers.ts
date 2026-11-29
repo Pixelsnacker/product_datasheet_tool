@@ -339,6 +339,7 @@ export const appRouter = router({
         maxImageHeight: 180,
         logoHeight: 32,
         tableRowPadding: 4,
+        imagePrompts: {} as Record<string, string>,
       };
     }),
 
@@ -360,9 +361,10 @@ export const appRouter = router({
         maxImageHeight: z.number().min(50).max(400).optional(),
         logoHeight: z.number().min(16).max(80).optional(),
         tableRowPadding: z.number().min(1).max(12).optional(),
+        imagePrompts: z.record(z.string(), z.string().max(8000)).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        await db.upsertPdfSettings(ctx.user.id, input);
+        await db.upsertPdfSettings(ctx.user.id, input as any);
         return { success: true };
       }),
 

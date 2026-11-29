@@ -3,8 +3,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { Textarea } from "@/components/ui/textarea";
 import { trpc } from "@/lib/trpc";
-import { ArrowLeft, Save, RotateCcw, Loader2 } from "lucide-react";
+import { PRODUCT_CATEGORIES } from "./Dashboard";
+import { ArrowLeft, Save, RotateCcw, Loader2, Sparkles } from "lucide-react";
 import { Link } from "wouter";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
@@ -25,6 +27,7 @@ interface PdfSettingsData {
   maxImageHeight: number;
   logoHeight: number;
   tableRowPadding: number;
+  imagePrompts: Record<string, string>;
 }
 
 const defaultSettings: PdfSettingsData = {
@@ -43,6 +46,7 @@ const defaultSettings: PdfSettingsData = {
   maxImageHeight: 180,
   logoHeight: 32,
   tableRowPadding: 4,
+  imagePrompts: {},
 };
 
 export default function PdfSettings() {
@@ -72,12 +76,18 @@ export default function PdfSettings() {
         maxImageHeight: savedSettings.maxImageHeight ?? defaultSettings.maxImageHeight,
         logoHeight: savedSettings.logoHeight ?? defaultSettings.logoHeight,
         tableRowPadding: savedSettings.tableRowPadding ?? defaultSettings.tableRowPadding,
+        imagePrompts: ((savedSettings as any).imagePrompts as Record<string, string>) ?? {},
       });
     }
   }, [savedSettings]);
 
   const updateSetting = <K extends keyof PdfSettingsData>(key: K, value: PdfSettingsData[K]) => {
     setSettings(prev => ({ ...prev, [key]: value }));
+    setHasChanges(true);
+  };
+
+  const updatePrompt = (category: string, text: string) => {
+    setSettings(prev => ({ ...prev, imagePrompts: { ...prev.imagePrompts, [category]: text } }));
     setHasChanges(true);
   };
 
@@ -353,6 +363,33 @@ export default function PdfSettings() {
             </CardContent>
           </Card>
         </div>
+
+        {/* KI-Bild-Prompts */}
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-primary" /> KI-Bild-Prompts
+            </CardTitle>
+            <CardDescription>
+              Fester Prompt je Produktkategorie für die Bild-Generierung (z. B. in ChatGPT).
+              Im Dashboard öffnet das KI-Symbol der Kategorie diesen Text zum Kopieren.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            {PRODUCT_CATEGORIES.map((cat) => (
+              <div key={cat} className="space-y-1.5">
+                <Label>{cat}</Label>
+                <Textarea
+                  value={settings.imagePrompts[cat] ?? ""}
+                  onChange={(e) => updatePrompt(cat, e.target.value)}
+                  placeholder={`Prompt für „${cat}“ hier eingeben …`}
+                  className="min-h-[90px] text-sm"
+                />
+              </div>
+            ))}
+            <p className="text-xs text-gray-500">Nicht vergessen: oben rechts „Speichern“.</p>
+          </CardContent>
+        </Card>
 
         {/* Hinweis */}
         <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
